@@ -128,7 +128,7 @@ def classify(bUseTimeout):
             Id_raw, confidence = recognizer.predict(gray[y:y+h,x:x+w])
 
             # Format label
-            Id = "User " + str(Id_raw) + ": " + str(user_dict[Id_raw])
+            Id = "User " + str(Id_raw) + ": " + str(user_dict.get(Id_raw, "Unknown"))
 
             # Set rectangle around face and name of the person
             cv2.rectangle(image, (x-22,y-90), (x+w+22, y-22), (0,255,0), -1)
