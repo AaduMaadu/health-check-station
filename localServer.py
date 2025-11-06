@@ -8,9 +8,10 @@ import uuid
 from gpiozero import LED, Button
 from tinydb import TinyDB
 from aws_mqtt_handler import setup_mqtt, publish_data, get_response, on_message_received
+import collectFaces
 
 # GPIO setup
-dht_device = adafruit_dht.DHT11(board.D4)
+dht_device = adafruit_dht.DHT11(board.D16)
 button = Button(21)
 led1 = LED(27)  # Stall and Success
 led2 = LED(17)  # Fail
@@ -18,6 +19,7 @@ led3 = LED(22)  # Button status
 
 # User and DB
 userId = "IoTUser1"
+
 db = TinyDB('db.json')
 
 # MQTT
@@ -41,13 +43,19 @@ while True:
         print("Button pressed.")
         led3.off()
         sessionId = uuid.uuid4()
+        userId = str(collectFaces.classify(True))
+        print(userId)
+        
+        if userId == 0:
+            print("Invalid user!")
+            break
 
         # Stall indicator (blink)
         for _ in range(5):
+            led1.on()
             temp = getDHTData()
             db.insert({'temp': temp, 'userId': userId}) # Save to DB
             publish_data(mqtt_connection, userId, temp, sessionId) # Publish to AWS
-            led1.on()
             time.sleep(0.5)
             led1.off()
             time.sleep(0.5)
@@ -58,6 +66,7 @@ while True:
             
             if response is not None:
                 parsed = json.loads(response)
+                output = parsed.get("Output")
                 break
                 
             print(f"No response, attemptting again {i}")
@@ -65,16 +74,22 @@ while True:
             time.sleep(0.5)
             led2.off()
 
-        if parsed.get("Output") == "1":
-            print(f"Check in for {userId} was SUCCESSFULL")
+        if output == "1":
+            print(f"Check in for Aadesh was SUCCESSFUL")
             led1.on()
             time.sleep(5)
             led1.off()
-        else:
-            print(f"Check in for {userId} was FAILED due to abnormal readings")
-            led2.on()
-            time.sleep(5)
-            led2.off()
 
-    led3.on()
+        elif output == "2":
+            print(f"Check in for Brendan was SUCCESSFUL")
+            led1.on()
+
+        elif output == "3":
+            print(f"Check in for Om was SUCCESSFUL")
+            led1.on()
+
+        else:
+            print(f"FAILED to authenticate user: {userId}")
+            led2.on()
+
     time.sleep(1)
