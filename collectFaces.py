@@ -4,12 +4,23 @@ import cv2
 import os
 import numpy as np
 from PIL import Image
+import json
 
-user_dict = {1: "Aadesh", 2: "Brendan", 3: "Om"}
+USER_FILE = "saved_model/users.json"
+
+def load_users():
+    if os.path.exists(USER_FILE):
+        with open(USER_FILE, "r") as f:
+            return json.load(f)
+    return {}
+    
+def save_users(user_dict):
+    with open(USER_FILE, "w") as f:
+        json.dump(user_dict, f)
 
 def collectFaces():
+    user_dict = load_users()
     camera = cv2.VideoCapture(0)
-    #camera.start()
     time.sleep(0.1)
     face_detector = cv2.CascadeClassifier('haarcascade_frontalface_default.xml')
     dir = os.path.dirname("training_data/")
@@ -18,6 +29,16 @@ def collectFaces():
     
     promptId = input("Input user ID: ")
     user_id = int(promptId)
+    
+    #Ask for name if Id not already in dict
+    if str(user_id) not in user_dict:
+        name = input("Enter user name: ")
+        user_dict[str(user_id)] = name
+        save_users(user_dict)
+        print(f"Added new user: {user_id} -> {name}")
+    else:
+        print(f"User {user_id} exists already as {user_dict[str(user_id)]}")
+        
     count = 1
     latestDir = "training_data/Person." + str(user_id) + '.' + str(count) + ".jpg"
     while(os.path.exists(latestDir)):
@@ -95,7 +116,8 @@ def trainModel():
 
 
 def classify(bUseTimeout):
-    print("Entered classify")
+    user_dict = load_users()
+    
     recognizer = cv2.face.LBPHFaceRecognizer_create()
 
     dir = os.path.dirname("saved_model/")
@@ -128,11 +150,12 @@ def classify(bUseTimeout):
             Id_raw, confidence = recognizer.predict(gray[y:y+h,x:x+w])
 
             # Format label
-            Id = "User " + str(Id_raw) + ": " + str(user_dict.get(Id_raw, "Unknown"))
+            Id = "User " + str(Id_raw) + ": " + str(user_dict.get(str(Id_raw), "Unknown"))
+            label = Id + f" {(100-confidence)/100.0:.2f}"
 
             # Set rectangle around face and name of the person
             cv2.rectangle(image, (x-22,y-90), (x+w+22, y-22), (0,255,0), -1)
-            cv2.putText(image, str(Id), (x,y-40), font, 0.80, (0,0,0), 3)
+            cv2.putText(image, str(label), (x,y-40), font, 0.80, (0,0,0), 3)
 
         # Display the video frame with the bounded rectangle
         cv2.imshow('frame',image) 
@@ -154,6 +177,6 @@ def classify(bUseTimeout):
     # Close all windows
     cv2.destroyAllWindows()
 
-    print(Id)
+    print(Id_raw)
     return Id_raw
 # End classify

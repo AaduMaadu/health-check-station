@@ -11,7 +11,7 @@ from aws_mqtt_handler import setup_mqtt, publish_data, get_response, on_message_
 import collectFaces
 
 # GPIO setup
-dht_device = adafruit_dht.DHT11(board.D16)
+dht_device = adafruit_dht.DHT11(board.D4)
 button = Button(21)
 led1 = LED(27)  # Stall and Success
 led2 = LED(17)  # Fail
@@ -25,7 +25,6 @@ db = TinyDB('db.json')
 # MQTT
 mqtt_connection = setup_mqtt()
 response = None
-led3.on()
 
 def getDHTData():
     try:
@@ -39,8 +38,11 @@ def getDHTData():
 
 
 while True:
+    led3.on()
     if button.is_pressed:
         print("Button pressed.")
+        led1.off()
+        led2.off()
         led3.off()
         sessionId = uuid.uuid4()
         userId = str(collectFaces.classify(True))
@@ -52,12 +54,12 @@ while True:
 
         # Stall indicator (blink)
         for _ in range(5):
-            led1.on()
+            led3.on()
             temp = getDHTData()
             db.insert({'temp': temp, 'userId': userId}) # Save to DB
             publish_data(mqtt_connection, userId, temp, sessionId) # Publish to AWS
             time.sleep(0.5)
-            led1.off()
+            led3.off()
             time.sleep(0.5)
 
         # Wait for response
@@ -73,19 +75,9 @@ while True:
             led2.on()
             time.sleep(0.5)
             led2.off()
-
+        
         if output == "1":
-            print(f"Check in for Aadesh was SUCCESSFUL")
-            led1.on()
-            time.sleep(5)
-            led1.off()
-
-        elif output == "2":
-            print(f"Check in for Brendan was SUCCESSFUL")
-            led1.on()
-
-        elif output == "3":
-            print(f"Check in for Om was SUCCESSFUL")
+            print(f"Check in for user: {userId} was SUCCESSFULL")
             led1.on()
 
         else:
